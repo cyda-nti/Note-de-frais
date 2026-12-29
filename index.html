@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Notes de frais INTECH</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone-192.png">
+<link rel="icon" type="image/png" href="icone-192.png">
+<meta name="theme-color" content="#2E76A5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Notes de frais">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -30,6 +37,34 @@ label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
 .suppr{border:none;background:none;color:#E2001A;font-weight:700;cursor:pointer;padding:0 2px;font-size:14px}
 .toutRetirer{border:1px solid #E2001A;background:#fff;color:#E2001A;border-radius:6px;padding:4px 10px;cursor:pointer;font:inherit;font-size:14px}
 button.danger{border:1px solid #E2001A;background:#fff;color:#E2001A}
+.photoRow{align-items:center;margin-top:12px;flex-wrap:wrap}
+.photoRow .mute{font-size:13px;color:var(--mute)}
+@media (hover:hover) and (pointer:fine){.photoRow{display:none}}
+@media(max-width:600px){
+  body{font-size:15px}
+  .card{padding:16px!important}
+  header img{height:34px!important}
+  h1{font-size:24px!important}
+  #steps{flex-wrap:wrap;gap:4px}
+  .form .two{grid-template-columns:minmax(0,1fr)}
+  .nav{flex-wrap:wrap;gap:8px}
+  .nav button{flex:1 1 40%;min-height:44px}
+  button{min-height:44px}
+  #vue img{max-height:55vh;object-fit:contain}
+}
+#cam{position:fixed;inset:0;background:#000;z-index:1000;display:flex;flex-direction:column}
+#cam[hidden]{display:none}
+#camVideo{flex:1;width:100%;object-fit:cover;min-height:0}
+#camHaut{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;background:linear-gradient(#000a,#0000);color:#fff;font-weight:600}
+#camFin{background:#2E76A5;color:#fff;border:none;border-radius:20px;padding:8px 18px;font:inherit;font-weight:700}
+#camBas{position:absolute;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:center;padding:14px 14px calc(env(safe-area-inset-bottom) + 18px);background:linear-gradient(#0000,#000a)}
+#camShoot{width:74px;height:74px;border-radius:50%;background:#fff;border:6px solid #2E76A5;box-shadow:0 0 0 3px #fff}
+#camShoot:active{transform:scale(.93)}
+#camMini{position:absolute;left:14px;bottom:calc(env(safe-area-inset-bottom) + 26px);display:flex;gap:4px;max-width:30%;overflow:hidden}
+#camMini img{width:42px;height:56px;object-fit:cover;border-radius:6px;border:2px solid #fff}
+#camFlash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#camFlash.go{animation:flash .35s ease-out}
+@keyframes flash{from{opacity:.8}to{opacity:0}}
 </style>
 </head>
 <body>
@@ -88,7 +123,15 @@ main{padding-block:24px 60px;display:grid;gap:20px}
     <strong>Glisse ici tes photos ou PDF de tickets</strong>
     <p>ou clique pour les choisir. JPEG, PNG ou PDF. Dans un PDF, chaque page compte comme un ticket.</p>
   </div>
-  <input type="file" id="fichiers" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden>
+  <input type="file" id="fichiers" multiple accept="image/*,application/pdf" hidden>
+  <input type="file" id="photo" accept="image/*" capture="environment" hidden>
+  <div id="cam" hidden>
+    <video id="camVideo" playsinline muted></video>
+    <div id="camFlash"></div>
+    <div id="camHaut"><span id="camCompte"></span><button type="button" id="camFin">Terminé</button></div>
+    <div id="camBas"><div id="camMini"></div><button type="button" id="camShoot" aria-label="Prendre la photo"></button></div>
+  </div>
+  <div class="row photoRow"><button type="button" id="btnPhoto" class="main">📷 Prendre les tickets en photo</button><span class="mute">Prends tous tes tickets à la suite, puis « Terminé ». À plat, bien éclairés, cadrés au plus près.</span></div>
   <div class="files" id="liste"></div>
   <div class="row">
     <button class="main" id="lire" disabled>Lire les tickets automatiquement</button>
@@ -96,7 +139,7 @@ main{padding-block:24px 60px;display:grid;gap:20px}
     <div class="bar" hidden id="barre"><i id="barreIn"></i></div>
     <span class="msg" id="msg2"></span>
   </div>
-  <p class="note">La lecture se fait sur ton ordinateur, dans le navigateur : les tickets ne sont envoyés nulle part. Au premier usage, la page télécharge le moteur de lecture (quelques Mo), il faut donc internet. Vérifie toujours la date et le montant lus.</p>
+  <p class="note">La lecture se fait sur ton appareil (PC ou téléphone), dans le navigateur : les tickets ne sont envoyés nulle part. Au premier usage, la page télécharge le moteur de lecture (quelques Mo), il faut donc internet. Vérifie toujours la date et le montant lus.</p>
 </section>
 
 <style>
@@ -207,10 +250,42 @@ drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
 drop.ondragleave = () => drop.classList.remove("over");
 drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); ajouter(e.dataTransfer.files); };
 $("fichiers").onchange = e => { ajouter(e.target.files); e.target.value = ""; };
+// ---- appareil photo intégré : plusieurs tickets à la suite sans quitter la page
+let flux = null, nbPhotos = 0;
+async function ouvrirCamera() {
+  if (!navigator.mediaDevices?.getUserMedia) { $("photo").click(); return; }
+  try {
+    flux = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: "environment"}, width: {ideal: 1920}, height: {ideal: 1440}}, audio: false});
+  } catch { $("photo").click(); return; }
+  const v = $("camVideo"); v.srcObject = flux; await v.play().catch(() => {});
+  $("cam").hidden = false; document.body.style.overflow = "hidden"; majCompteur();
+}
+function fermerCamera() {
+  flux?.getTracks().forEach(t => t.stop()); flux = null;
+  $("cam").hidden = true; document.body.style.overflow = "";
+  if (nbPhotos) msg("msg2", `${files.filter(x => /^Photo ticket/.test(x.name)).length} photo(s) de tickets ajoutée(s).`);
+}
+function majCompteur() { $("camCompte").textContent = nbPhotos ? `${nbPhotos} ticket(s) pris` : "Cadre le ticket, puis appuie sur le bouton"; }
+async function declencher() {
+  const v = $("camVideo"); if (!v.videoWidth) return;
+  const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext("2d").drawImage(v, 0, 0);
+  const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
+  const n = files.filter(x => /^Photo ticket/.test(x.name)).length + 1;
+  ajouter([new File([blob], `Photo ticket ${n}.jpg`, {type: "image/jpeg"})]);
+  nbPhotos++; majCompteur();
+  const f = $("camFlash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
+  const im = document.createElement("img"); im.src = URL.createObjectURL(blob); $("camMini").prepend(im);
+}
+$("btnPhoto").onclick = () => { nbPhotos = 0; $("camMini").textContent = ""; ouvrirCamera(); };
+$("camShoot").onclick = declencher;
+$("camFin").onclick = fermerCamera;
+$("photo").onchange = e => { const f = e.target.files[0]; if (f) { const n = files.filter(x => /^Photo ticket/.test(x.name)).length + 1;
+  ajouter([new File([f], `Photo ticket ${n}.jpg`, {type: f.type || "image/jpeg"})]); msg("msg2", `Photo ${n} ajoutée. Tu peux en prendre une autre.`); } e.target.value = ""; };
 
 function ajouter(list) {
   for (const f of list) {
-    const ok = /^image\/(jpeg|png|webp)$/.test(f.type) || f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+    const ok = (/^image\//.test(f.type) && !/hei[cf]/i.test(f.type)) || f.type === "application/pdf" || /\.pdf$/i.test(f.name);
     if (!ok) { msg("msg2", "« " + f.name + " » n'est pas une photo JPEG/PNG ni un PDF : il est ignoré.", true); continue; }
     files.push(f);
   }
